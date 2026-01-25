@@ -1,17 +1,16 @@
 .intel_syntax noprefix
-.global _start
+.global main
 
 # 외부 함수 선언 (libc)
 .extern gets
 .extern puts
 
-_start:
-    call echo
-
-    # exit(0)
-    mov edi, 0
-    mov eax, 60
-    syscall
+main:
+    sub rsp, 8          # x86-64 ABI 규칙 때문에, 함수 호출 직전에 스택 정렬을 맞추는 관습. rsp는 16바이트 정렬 필요.
+    call echo  # TODO:RESUME - 푸쉬하면 return address가 rsp에 저장되는 이유부터
+    add rsp, 8
+    xor eax, eax
+    ret
 
 # echo 함수: 사용자 입력을 받아서 그대로 출력
 echo:
@@ -73,7 +72,18 @@ echo:
     ret                 # return addr로 점프
 
 
+/** 프로그램 동작 순서 ★
+  * 1. main이 echo 호출
+  * 2. echo에서 스택에 24바이트(buf) 확보
+  * 3. gets(buf)로 사용자 입력 받음
+  * 4. puts(buf)로 입력받은 문자열 출력
+  * 5. 스택 복원 후 echo 종료 (ret)
+  * 6. main 종료 (ret)
+*/  
+
 /** ★ 스택 프레임 핵심 개념 ★
+ * rsp : 스택 포인터 레지스터
+  - 스택의 맨 위(top)를 가리키는 포인터(주소).
 
  * 스택은 "아래로" 자란다
   - push/sub rsp → rsp 감소 (낮은 주소로)
