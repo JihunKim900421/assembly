@@ -6,9 +6,9 @@
 .extern puts
 
 main:
-    sub rsp, 8          # x86-64 ABI 규칙 때문에, 함수 호출 직전에 스택 정렬을 맞추는 관습. rsp는 16바이트 정렬 필요.
-    call echo  # TODO:RESUME - 푸쉬하면 return address가 rsp에 저장되는 이유부터
-    add rsp, 8
+    sub rsp, 8          # x86-64 ABI 규칙 때문에, call 직전에 스택 정렬을 맞추는 관습. rsp는 16바이트 정렬 필요.
+    call echo
+    add rsp, 8          # 여기 주소가 return addr 위치
     xor eax, eax
     ret
 
@@ -20,7 +20,7 @@ echo:
     #
     #   높은 주소
     #   ┌─────────────────┐
-    #   │   return addr   │ ← rsp (call로 인해 push됨)
+    #   │   return addr   │ ← rsp (call로 인해 return Address 8 Bytes push됨)
     #   └─────────────────┘
     #   낮은 주소
     #
@@ -49,10 +49,10 @@ echo:
     #
     # ===========================================
 
-    mov rdi, rsp        # gets(buf): buf 주소 = rsp
+    mov rdi, rsp        # gets(buf): buf 주소 = rsp -> x86-64 규약에 따라 첫 번째 인자는 rdi에 전달
     call gets           # 사용자 입력 받기
 
-    mov rdi, rsp        # puts(buf): buf 주소 = rsp
+    mov rdi, rsp        # puts(buf): buf 주소 = rsp -> 함수 호출(call)을 하면 rdi 같은 인자 레지스터 값이 깨질 수 있어서, 다음 함수 호출 전에 인자를 다시 mov로 넣어줘야 함.
     call puts           # 문자열 출력
 
     add rsp, 24         # 스택 복원
@@ -69,7 +69,7 @@ echo:
     #
     # ===========================================
 
-    ret                 # return addr로 점프
+    ret                 # return addr로 점프 -> 스택에서 주소 꺼내서 그 주소로 점프
 
 
 /** 프로그램 동작 순서 ★
@@ -88,6 +88,9 @@ echo:
  * 스택은 "아래로" 자란다
   - push/sub rsp → rsp 감소 (낮은 주소로)
   - pop/add rsp → rsp 증가 (높은 주소로)
+
+ * 프로세스는 하나의 스택을 보유
+  - 각 함수 호출마다 스택 프레임이 생성되어 아래 방향으로 쌓임.
 
  * call 명령어의 동작
   1. push rip (다음 명령어 주소를 스택에 저장)
