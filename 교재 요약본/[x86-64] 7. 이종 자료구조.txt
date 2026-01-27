@@ -1,0 +1,144 @@
+# 이종 자료구조(Heterogeneous Data Structures)
+- C의 struct, union, alignment는 결국 "여러 타입을 메모리에 어떻게 배치할 것인가" 문제
+- CPU는 타입을 모름. 오직 바이트 주소만 앎.
+
+1. Struct (구조체)
+- 여러 다른 타입을 하나로 묶는 컨테이너
+ex)
+struct rec {
+  int i;
+  int j;
+  int a[2];
+  int *p;
+};
+- 메모리에서 실제 모습 : CPU 입장에서 그냥 연속된 메모리 덩어리
+- 주소 ->
+[ i ][ j ][ a0 ][ a1 ][  p  ]
+ 4B   4B    4B    4B    8B
+
+- struct = 배열처럼 contiguous memory
+- 필드 = offset으로 접근
+
+- Assembly 관점 (핵심 포인트)
+ex)
+r->j = r->i;
+- 컴파일되면
+movl (%rdi), %eax     # r->i (offset 0)
+movl %eax, 4(%rdi)   # r->j (offset 4)
+
+- CPU는 i, j 이름 모름, 그냥 "0번 바이트", "4번 바이트"
+-> struct 필드 접근 = 주소 + offset
+
+- struct 특징 요약
+1) 메모리 연속 배치
+2) 각 필드는 고정 offset
+3) 컴파일 타임에 계산됨
+4) 런타임 오버헤드 0
+
+2. Union (유니온)
+- 여러 타입이 같은 메모리를 공유
+ex)
+union U3 {
+  char c;
+  int i[2];
+  double v;
+};
+- 메모리 모습 비교
+  1) struct였다면 [c][i][v]
+  2) union은 [ 같은 공간 하나 ]
+-> c, i, v 모두 offset 0
+- 특징
+  1) 메모리 크기 = 가장 큰 필드 크기
+  2) 동시에 하나만 사용 가능
+  3) 타입 시스템 우회
+- 언제 쓰냐?
+1) 메모리 절약
+ex)
+leaf node → 데이터
+internal node → 포인터
+둘 다 동시에 필요 없음 → union 사용
+
+2) 비트 패턴 해킹
+union {
+  double d;
+  unsigned long u;
+}
+-> double의 비트값을 그대로 읽기 가능(IEEE 754 분석할 때 자주 씀)
+
+- 위험성
+1) 잘못 쓰면 타입 깨짐
+2) 버그 발생 쉬움
+3) 그래서 고급/시스템 코드에서만 사용
+
+3. Data Alignment (가장 중요) -> 이 파트가 컴퓨터 구조 이해 핵심
+- 왜 정렬 필요?
+1) CPU는 보통 8바이트씩 읽음. 8의 배수 주소를 선호
+ex)
+double (8B)
+- 좋은 경우 : 주소 8 → 한 번에 읽음
+- 나쁜 경우 : 주소 10 → 두 번 읽어야 함 (느림)
+
+- 정렬 규칙 (x86-64 기준)
+타입					크기		정렬
+char					1		1
+short				2		2
+int					4		4
+long/double/pointer	8		8
+
+ex) Padding 발생 예시 
+struct S1 {
+  int i;   // 4
+  char c;  // 1
+  int j;   // 4
+};
+- 직관적으로 : 4 + 1 + 4 = 9
+- 하지만 실제
+[ i ][ c ][ PAD PAD PAD ][ j ]
+ 4    1                3             4
+-> 12 bytes
+-> j가 4-byte alignment 필요해서
+
+- 핵심 공식 : 구조체 크기 계산 *핵심*
+1) 각 필드는 자기 alignment 만족
+2) padding 추가 가능
+3) 전체 크기도 최대 alignment 배수
+
+- 실무 팁 : 메모리 줄이기 *핵심*
+-> 나쁜 순서
+char
+long
+char
+
+-> 좋은 순서
+long
+char
+char
+→ padding 최소화
+
+- 전체 비교 정리 struct vs union
+		struct		union
+메모리	각각 따로		공유
+크기		합계			최대값
+동시 	사용	가능		불가
+안전성	높음			낮음
+
+- 구조체 접근 방식 (중요 개념)
+- CPU 관점
+  -> struct = 그냥 바이트 배열
+  -> field = offset
+- 그래서 assembly는
+  -> mov 12(%rdi), %eax 처럼 동작
+  -> 타입 개념 없음
+
+* 요약
+- struct = 연속 메모리
+- field = offset 접근
+- union = 메모리 공유
+- alignment 때문에 padding 생김
+- CPU는 타입 모름. 주소 + 바이트만 앎.
+
+
+
+
+
+

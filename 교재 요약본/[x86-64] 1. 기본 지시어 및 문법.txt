@@ -1,0 +1,109 @@
+# 1. 어셈블리어는 두 종류의 줄로 구성
+1) 어셈블러 지시어 (Directive)
+- CPU가 실행하지 않음
+- 어셈블러와 링커가 해석
+- 코드의 해석 방식과 배치를 지정
+ex)
+.intel_syntax noprefix
+.global _start
+.section .text
+
+2) 명령어 (Instruction)
+- CPU가 실제로 실행
+- 레지스터, 메모리, 즉시값을 대상으로 동작
+ex) 
+mov rax, 5
+add rax, rbx
+syscall
+
+
+# 기본 문법 (Intel 문법)
+- 명령어 목적지, 소스
+-> 목적지 : 결과가 저장되는 곳
+-> 소스 : 읽는 값
+ex) mov rax, rdx
+
+
+# 레지스터 기본 개념
+- CPU 내부에 있는 고속 저장소
+- 범용 레지스터는 계산과 데이터 보관에 사용
+- 주요 64비트 레지스터
+rax rbx rcx rdx
+rsi rdi
+rsp rbp
+r8  r9  r10 r11 r12 r13 r14 r15
+
+- 크기별 접근
+rax (64비트)
+eax (32비트)
+ax  (16비트)
+al  (8비트)
+
+
+# 값의 종류
+1) 즉시값 (Immediate) : 코드에 직접 적힌 상수
+ex) mov rax, 5
+
+2) 레지스터 : CPU 내부 변수
+ex) mov rax, rbx
+
+3) 메모리 : 주소가 가리키는 메모리 공간
+ex) mov rax, [rbx]
+
+
+# 대괄호 []의 의미
+- 대부분의 명령어에서 []는 메모리 접근을 의미
+- lea 명령어에서만 주소 계산식으로 사용
+- 비교
+  - mov rax, [rbx]   ; 메모리 값 읽기
+  - lea rax, [rbx]   ; 주소 값 계산
+
+
+# 자주 쓰는 기본 명령어
+1) 데이터 이동
+mov
+lea
+
+2) 산술 연산
+add
+sub
+imul
+inc
+dec
+
+3) 비교 및 분기
+cmp
+je
+jne
+jl
+jg
+
+4) 시스템 호출
+syscall
+
+
+# 라벨 (Label)
+_start:
+loop:
+
+- 명령어의 위치에 붙는 이름
+- 점프나 시작 지점으로 사용
+
+
+# 최소 실행 예제 (Linux x86-64)
+.intel_syntax noprefix
+.global _start
+
+.section .text
+_start:
+    mov eax, 60
+    mov edi, 0
+    syscall
+
+
+# 핵심 요약
+- 어셈블리는 지시어와 명령어로 구성
+- 명령어는 레지스터, 즉시값, 메모리를 대상으로 실행
+- []는 기본적으로 메모리 접근을 의미하며 lea만 예외
+
+

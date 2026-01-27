@@ -1,0 +1,116 @@
+# 기계수준 프로그램에서 제어와 데이터의 결합
+- 기계 수준에서 데이터(메모리, 포인터, 스택), 제어흐름(call, ret), 이 같은 스택 위에서 함께 관리됨을 설명
+-> 그 결과 디버깅/취약점/보안 이슈 발생
+
+1. Pointers
+- 핵심 원칙
+1) 포인터 = 단순 주소 값
+2) 타입 = 컴파일러용 (런타임에 없음)
+3) & → 주소 계산 (lea)
+4) * → 메모리 접근 (mov)
+5) 배열 = 포인터 산술 -> a[i] == *(a+i)
+6) 함수 포인터 = 코드 주소 저장
+- 모든 접근은 이 형태 : address = base + offset
+
+2. gdb
+- 목적 : 기계 수준 동작 직접 관찰
+- 기능
+1) breakpoint
+2) stepi
+3) 레지스터/메모리 확인
+4) disassemble
+-> C 코드 추측 → 실제 실행 검증
+
+3. Buffer Overflow (핵심 파트)
+- 근본 원인 -> C 특징
+  1) 배열 경계 검사 없음
+  2) 지역 변수 + return address 모두 스택에 저장
+-> 메모리 초과 쓰기 = 제어 정보 파괴 가능
+
+4. echo 예제 분석 *핵심*
+- C 코드
+void echo() {
+    char buf[8];
+    gets(buf);
+    puts(buf);
+}
+
+- 문제 : gets는 길이 제한 없음
+
+- gcc 어셈블리
+echo:
+subq $24, %rsp     # 스택 24바이트 확보
+movq %rsp, %rdi   # buf 주소 전달
+call gets
+movq %rsp, %rdi
+call puts
+addq $24, %rsp
+ret
+
+- 한 줄씩 해석
+[1] subq $24, %rsp
+  - 스택 프레임 생성
+  - buf + 여유 공간 + return address 영역 확보
+[2] movq %rsp, %rdi
+  - buf 시작 주소 = 현재 rsp
+  - 즉, buf = stack top
+[3] call gets
+  - 입력 문자열을 buf에 복사
+  - 길이 검사 없음
+[4] call puts
+  - buf 출력
+[5] addq $24, %rsp
+     ret
+  - 스택 복구 후 복귀
+    -> pop return_address
+    -> jmp return_address
+
+- 실제 스택 구조 *핵심*
+높은 주소
+[ return address ]
+[ unused padding ]
+[ buf 8 bytes ]   ← rsp
+낮은 주소
+
+- overflow 발생 시
+  - 입력 : AAAAAAAAAAAAAAAAAAAAAAAA
+  - 메모리 : [ buf ][ padding ][ return address ← 덮어씀 ]
+
+- 결과
+  - ret 실행 시 : jmp corrupted_address
+→ 잘못된 위치 실행
+→ 크래시 또는 공격 코드 실행
+
+* 핵심 결론
+out-of-bounds write
+→ return address overwrite
+→ control flow hijack
+-> 이게 buffer overflow의 본질
+
+4. 방어 기법
+1) ASLR
+  - 스택/코드/힙 주소 랜덤화
+2) Stack Canary
+  [ buf ][ canary ][ return addr ]
+  -> 손상 감지 시 종료
+3) NX bit
+  - 스택 실행 금지
+  - 목표 : overflow → 코드 실행 차단
+
+5. Variable-size Stack Frames
+- 문제 : long *p[n];
+  -> n 런타임 결정 → 스택 크기 고정 불가
+- 해결
+  -> %rbp frame pointer 사용
+    - rsp = 변함
+    - rbp = 기준점
+- 지역 변수 : -8(%rbp) 처럼 고정 접근
+
+* 요약
+1) 포인터는 주소일 뿐
+2) 스택에 return address 존재
+3) 메모리 오버런은 제어흐름 파괴 가능
+4) 그래서 buffer overflow가 치명적
+5) 컴파일러/OS가 방어 기법 제공
+6) 가변 스택은 frame pointer 필요
+
